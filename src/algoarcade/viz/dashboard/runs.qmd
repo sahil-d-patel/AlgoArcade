@@ -1,0 +1,29 @@
+---
+title: Runs
+---
+
+One row per run under the runs folder: its config, status, steps, final score and furthest milestone. Click a column header to sort by it; click again to reverse. Final score is the mean evaluation return at the run's last evaluated checkpoint.
+
+```{python}
+#| output: asis
+from algoarcade.viz.registry import registry
+from algoarcade.viz.runs_table import sortable_table
+from algoarcade.viz.site import RUNS
+
+print(f"```{{=html}}\n{sortable_table(registry(RUNS))}\n```")
+```
+
+## Second game: Super Mario Land
+
+Level progress is the furthest `x_tile` an episode reached in level 1-1, averaged per 500,000-step window, then the IQM over seeds with its 95% bootstrap band.
+
+```{python}
+#| output: asis
+from algoarcade.viz.second_game import caption, figure, load
+from algoarcade.viz.site import connect, show
+
+arms = load(connect())
+if arms:
+    show(figure(arms))
+print(caption(arms))
+```
