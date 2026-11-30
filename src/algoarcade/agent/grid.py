@@ -102,7 +102,7 @@ async def run_grid(grid: Grid, create: Create) -> float:
                     continue
                 if done_here:
                     row = run_row(grid.runs, done_here[0].name)
-                    first = json.loads(row["hyperparameters"])["max_actions"] if row else None
+                    first = json.loads(row["hyperparameters"])["max_actions"]
                     if first != grid.max_actions:
                         raise ValueError(
                             f"{arm} {segment} ran under --max-actions {first}, "
