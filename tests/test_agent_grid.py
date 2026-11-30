@@ -268,3 +268,34 @@ def test_the_summary_reads_the_grid_from_the_parquet_logs(tmp_path: Path) -> Non
         "4 attempts, 4 transcripts, $0.0040 spent; 0 crashed, $0.0000 logged, "
         "$0.0000 counted against the budget"
     )
+
+
+def test_a_resume_under_another_max_actions_is_refused_before_any_request(tmp_path: Path) -> None:
+    asyncio.run(run_grid(grid(tmp_path, attempts=1, cells=ONE_CELL), Presser(["RIGHT"])))
+    model = Presser(["RIGHT"])
+    with pytest.raises(ValueError, match="--max-actions 5, not 6"):
+        asyncio.run(run_grid(grid(tmp_path, attempts=2, cells=ONE_CELL, max_actions=6), model))
+    assert model.requests == 0
+
+
+def test_a_cell_must_start_from_the_hash_of_another_cells_finished_attempt(tmp_path: Path) -> None:
+    asyncio.run(run_grid(grid(tmp_path, attempts=1, cells=ONE_CELL), Presser(["RIGHT"])))
+    folder = tmp_path / "llm" / "E7" / "E7-claude-haiku-5-5-L1-fake-00"
+    attempt = folder / "attempt.json"
+    attempt.write_text(json.dumps(json.loads(attempt.read_text()) | {"start_sha256": "0" * 64}))
+    model = Presser(["RIGHT"])
+    other_cell = (("claude-haiku-5-5", 0),)
+    with pytest.raises(ExceptionGroup) as raised:
+        asyncio.run(run_grid(grid(tmp_path, attempts=1, cells=other_cell), model))
+    assert raised.group_contains(ValueError, match="not 0000")
+    assert model.requests == 0
+
+
+def test_the_summary_lists_crashed_attempts_per_cell(tmp_path: Path) -> None:
+    crash(tmp_path, max_dollars=0.05)
+    settings = grid(tmp_path, attempts=1, cells=ONE_CELL)
+    asyncio.run(run_grid(settings, Presser(["RIGHT"])))
+    lines = Summary(out=settings.out, runs=settings.runs).render().splitlines()
+    assert lines[-2] == (
+        "claude-haiku-5-5-L1 fake: 1 crashed, $0.0020 logged, $0.0500 counted against the budget"
+    )

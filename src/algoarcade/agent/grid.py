@@ -6,10 +6,11 @@ and data/runs/. The grid goes round by round, one more attempt for each cell per
 budget stop leaves the cells even. It resumes from what is on disk: an attempt whose runs end row
 says finished counts, any other is skipped as crashed, and the next index runs. Before each
 attempt the grid adds one attempt's dollar cap to the spend so far and stops if that would pass
-the budget. A crashed attempt counts its attempt.json total if it wrote one; otherwise the larger
+the budget. A cell with a finished attempt resumes only under the `max_actions` of its first. A
+crashed attempt counts its attempt.json total if it wrote one; otherwise the larger
 of its logged requests and the cap it ran under, from its runs row, since the request in flight
-when it died was never logged. Every attempt of a cell must start from the start state hash of
-the cell's first finished attempt; the loop refuses another before its first request.
+when it died was never logged. Every attempt of a segment must start from the start state hash of
+the segment's first finished attempt, in any cell; the loop refuses another before its first request.
 """
 
 import asyncio
@@ -99,6 +100,16 @@ async def run_grid(grid: Grid, create: Create) -> float:
                 done_here = [path for path in tried if finished(grid.runs, path.name)]
                 if len(done_here) > done:
                     continue
+                if done_here:
+                    row = run_row(grid.runs, done_here[0].name)
+                    first = json.loads(row["hyperparameters"])["max_actions"] if row else None
+                    if first != grid.max_actions:
+                        raise ValueError(
+                            f"{arm} {segment} ran under --max-actions {first}, "
+                            f"not {grid.max_actions}"
+                        )
+                in_segment = sorted(folder.glob(f"{grid.experiment}-*-{segment}-*"))
+                start = next((path for path in in_segment if finished(grid.runs, path.name)), None)
                 if total + grid.max_dollars > grid.budget:
                     print(f"stopped: ${total:.4f} spent, one more attempt could pass the budget")  # noqa: T201
                     return total
@@ -114,7 +125,7 @@ async def run_grid(grid: Grid, create: Create) -> float:
                     max_dollars=grid.max_dollars,
                     out=folder,
                     runs=grid.runs,
-                    start_sha256=start_hash(done_here[0]) if done_here else "",
+                    start_sha256=start_hash(start) if start else "",
                 )
                 attempt = await run(settings, create)
                 total += attempt.dollars
@@ -208,18 +219,28 @@ class Summary:
         names = {row["run_id"] for row in rows}
         transcripts = sum((folder / name / "transcript.json").is_file() for name in names)
         dollars = sum(row["llm_cost_usd"] for row in rows)
-        crashed = [
-            spent(path, self.runs)
+        crashed = {
+            path.name: spent(path, self.runs)
             for path in (folder.iterdir() if folder.is_dir() else [])
             if path.is_dir() and path.name not in names
-        ]
-        logged = sum(pair[0] for pair in crashed)
-        budget = sum(pair[1] for pair in crashed)
+        }
+        logged = sum(pair[0] for pair in crashed.values())
+        budget = sum(pair[1] for pair in crashed.values())
+        per_cell: dict[str, list[float]] = {}
+        for name, (logged_here, counted_here) in crashed.items():
+            # <experiment>-<model>-L<level>-<segment>-<index>; a segment has no hyphen.
+            cell, segment, _ = name.removeprefix(f"{self.experiment}-").rsplit("-", 2)
+            count = per_cell.setdefault(f"{cell} {segment}", [0, 0.0, 0.0])
+            count[:] = [count[0] + 1, count[1] + logged_here, count[2] + counted_here]
+        by_cell = "".join(
+            f"{cell}: {int(n)} crashed, ${a:.4f} logged, ${b:.4f} counted against the budget\n"
+            for cell, (n, a, b) in sorted(per_cell.items())
+        )
         footer = (
             f"{len(rows)} attempts, {transcripts} transcripts, ${dollars:.4f} spent; "
             f"{len(crashed)} crashed, ${logged:.4f} logged, ${budget:.4f} counted against the budget"
         )
-        return f"{table(cell_rows(rows))}\n\n{footer}"
+        return f"{table(cell_rows(rows))}\n\n{by_cell}{footer}"
 
 
 def main() -> None:
