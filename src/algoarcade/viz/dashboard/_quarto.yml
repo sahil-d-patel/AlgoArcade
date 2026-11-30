@@ -15,6 +15,7 @@ website:
       - comparison.qmd
       - agents.qmd
       - hacks.qmd
+      - runs.qmd
   page-footer:
     center: "Commit {{< var commit >}}, rendered {{< var date >}}, runs read: {{< var runs >}}"
 

@@ -34,6 +34,8 @@ uv run python -m algoarcade.viz.registry
 uv run python -m algoarcade.viz.render_all
 ```
 
+`runs_table.py` draws the registry as an HTML table whose headers sort on click, with an inline script and no network. `second_game.py` draws E9's Super Mario Land level progress (the furthest `x_tile` in 1-1 per episode, the `scripts/e9.py` definition, averaged per 500,000-step window) with `comparison.iqm_curve`, and writes the caption: seeds per arm, exploratory under five, and the test that pins the PPO config. `dashboard/runs.qmd` shows both.
+
 `comparison.py` prints one table each for E1, E2 and E4 against the shared baseline arm: per arm the seed count, IQM, 95% bootstrap interval, probability of improvement over the baseline and every seed's final score. Only finished runs count; the table says how many were left out.
 
 ```
