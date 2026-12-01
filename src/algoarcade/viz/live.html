@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlgoArcade Live</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #111110;
+  --surface: #1a1a19;
+  --surface-2: #232321;
+  --border: #33322f;
+  --text: #f0efec;
+  --text-2: #c3c2b7;
+  --muted: #8c8b83;
+  --grid: #2c2b29;
+  --accent: #3987e5;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767;
+  --gain: #199e70; --cost: #e66767;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px;
+  padding: 18px 24px; border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 5; }
+h1 { margin: 0; font-size: 20px; letter-spacing: .2px; }
+h1 small { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 8px; }
+.live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--s8);
+  margin-right: 8px; animation: pulse 1.4s infinite; vertical-align: 1px; }
+@keyframes pulse { 50% { opacity: .25; } }
+.kpis { display: flex; gap: 28px; flex-wrap: wrap; margin-left: auto; }
+.kpi b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.kpi span { color: var(--muted); font-size: 12px; }
+main { padding: 20px 24px 48px; max-width: 1800px; margin: 0 auto; }
+section { margin-bottom: 36px; }
+h2 { font-size: 16px; margin: 0 0 4px; }
+.sub { color: var(--muted); margin: 0 0 14px; max-width: 900px; }
+.bar-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { background: var(--surface); color: var(--text-2); border: 0; padding: 6px 12px; font: inherit; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--accent); color: #fff; }
+.arena { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.cell { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.cell.featured { border-color: var(--accent); }
+.cell h3 { margin: 0; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
+.cell h3 em { font-style: normal; color: var(--muted); font-weight: 400; font-size: 12px; }
+.screen { width: 100%; aspect-ratio: 3 / 2; margin: 8px 0; background: #000; border-radius: 6px;
+  image-rendering: pixelated; display: block; object-fit: contain; }
+.screen.gb { aspect-ratio: 10 / 9; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; font-size: 13px; }
+.stats div { display: flex; justify-content: space-between; gap: 6px; min-width: 0; }
+.stats span { color: var(--muted); }
+.stats b { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track { height: 6px; background: var(--surface-2); border-radius: 3px; margin: 8px 0 4px; overflow: hidden; }
+.track i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.dots { display: flex; gap: 4px; margin: 6px 0 2px; }
+.dots i { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); }
+.dots i.on { background: var(--s3); }
+.rewards { margin-top: 8px; font-size: 12px; }
+.rewards div { display: grid; grid-template-columns: 74px 1fr 56px; gap: 6px; align-items: center; height: 16px; }
+.rewards span { color: var(--muted); }
+.rewards u { display: block; height: 8px; border-radius: 0 4px 4px 0; text-decoration: none; }
+.rewards b { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+.note { color: var(--muted); font-size: 12px; margin-top: 6px; min-height: 16px; }
+.waiting { display: grid; place-items: center; color: var(--muted); }
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; min-width: 0; }
+.chart { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 8px; font-size: 12px; white-space: nowrap; display: none; z-index: 2; }
+.tip i { display: inline-block; width: 10px; height: 3px; margin-right: 6px; vertical-align: 3px; border-radius: 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--text-2); margin-bottom: 8px; }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 3px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 500; }
+td.n, th.n { text-align: right; }
+.pill { font-size: 11px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-2); }
+.pill.running { border-color: var(--s8); color: var(--text); }
+.qbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--surface-2); gap: 2px; }
+.qbar i { display: block; height: 100%; }
+.images img { width: 100%; border-radius: 6px; background: #faf9f7; display: block; }
+iframe { width: 100%; height: 520px; border: 0; border-radius: 6px; background: #fff; }
+video { width: 100%; border-radius: 6px; background: #000; image-rendering: pixelated; }
+@media (max-width: 600px) {
+  header, main { padding-left: 16px; padding-right: 16px; }
+  .panels { grid-template-columns: 1fr; }
+  .arena { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="live-dot"></span>AlgoArcade <small>agents playing live from their trained checkpoints</small></h1>
+  <div class="kpis">
+    <div class="kpi"><b id="k-steps">–</b><span>environment steps trained</span></div>
+    <div class="kpi"><b id="k-runs">–</b><span>runs finished</span></div>
+    <div class="kpi"><b id="k-train">–</b><span>training now</span></div>
+    <div class="kpi"><b id="k-fps">–</b><span>training steps / s</span></div>
+  </div>
+</header>
+<main>
+<section>
+  <h2>Live play</h2>
+  <p class="sub">Each panel is a separate emulator playing with a trained policy: the five FireRed baseline seeds after 15M steps each, the Super Mario Land run, and the checkpoint of the run training right now, which swaps in each new checkpoint as it is written. The policy only sees game memory (position, party, flags), not the pixels shown here.</p>
+  <div class="bar-row">
+    <span class="sub" style="margin:0">Decisions per second</span>
+    <div class="seg" id="speed"></div>
+    <span class="note" id="conn"></span>
+  </div>
+  <div class="arena" id="arena"></div>
+</section>
+
+<section>
+  <h2>Learning curves</h2>
+  <p class="sub">Mean training-episode return against environment steps for every run, read from the training logs every 30 seconds. FireRed's curves rise in steps because a training episode is 71,680 decisions long and the mean changes only when a batch of episodes ends.</p>
+  <div class="panels">
+    <div class="card"><div class="legend" id="lg-fr"></div><div class="chart" id="c-fr"></div></div>
+    <div class="card"><div class="legend" id="lg-sml"></div><div class="chart" id="c-sml"></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Evaluation and the run queue</h2>
+  <div class="panels">
+    <div class="card">
+      <h2>Baseline evaluation at 15M steps</h2>
+      <p class="sub">Mean return over 5 sampled evaluation episodes per seed.</p>
+      <div class="chart" id="c-eval"></div>
+      <table id="t-eval" style="margin-top:10px"></table>
+    </div>
+    <div class="card">
+      <h2>Experiment queue</h2>
+      <p class="sub">Runs train one after another on one GPU. <span id="q-legend"></span></p>
+      <table id="t-queue"></table>
+    </div>
+  </div>
+</section>
+
+<section class="images">
+  <h2>Where the agents went</h2>
+  <p class="sub">Every tile each baseline seed stood on during its 15M training steps, on a log scale. The visit counts are checked against the run's step count.</p>
+  <div class="bar-row"><div class="seg" id="hm-tabs"></div></div>
+  <div class="panels">
+    <div class="card"><img id="hm" alt="Visit heatmap for the selected seed"></div>
+    <div class="card"><img src="/img/kanto.png" alt="Terrain of the 37 connected Kanto maps"></div>
+  </div>
+</section>
+
+<section>
+  <h2>Story progress over training</h2>
+  <p class="sub">When each seed first reached each story milestone.</p>
+  <div class="card"><iframe src="/img/timeline.html" title="Milestone timeline"></iframe></div>
+</section>
+
+<section id="mario-video" hidden>
+  <h2>Super Mario Land recording</h2>
+  <div class="card" style="max-width:640px"><video controls loop muted src="/img/mario.mp4"></video></div>
+</section>
+</main>
+
+<script>
+const MILESTONES = ["starter chosen", "rival beaten", "parcel delivered", "pokédex received",
+  "forest exited", "Pewter reached", "gym entered", "Brock defeated", "Boulder Badge"];
+const SPEEDS = [[4, "4"], [8, "8"], [15, "15"], [30, "30"], [60, "60"], [0, "max"]];
+const COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(i => `var(--s${i})`);
+const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + "M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + "k" : String(Math.round(n));
+const el = (tag, attrs = {}, html = "") => { const e = document.createElement(tag); Object.assign(e, attrs); if (html) e.innerHTML = html; return e; };
+const svgEl = (tag, attrs) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+/* ---------- live cells ---------- */
+const cells = {};
+async function setupCells() {
+  const { cells: list, speed } = await (await fetch("/api/cells")).json();
+  const arena = document.getElementById("arena");
+  list.forEach((c, i) => {
+    const node = el("div", { className: "cell" + (c.checkpoint ? "" : " featured") });
+    node.innerHTML = `<h3><span>${c.title}</span><em class="ck">loading…</em></h3>
+      <canvas class="screen waiting"></canvas>
+      <div class="track"><i style="width:0"></i></div>
+      <div class="stats">
+        <div><span>Where</span><b class="place">–</b></div>
+        <div><span>Step</span><b class="step">–</b></div>
+        <div><span>Return</span><b class="ret">–</b></div>
+        <div><span class="lab4">Badges</span><b class="v4">–</b></div>
+      </div>
+      <div class="dots" title="Best story milestone count this episode"></div>
+      <div class="rewards"></div>
+      <div class="note"></div>`;
+    arena.append(node);
+    cells[i] = { node, canvas: node.querySelector("canvas"), ctx: null, img: new Image(), busy: false, pending: null };
+  });
+  const seg = document.getElementById("speed");
+  SPEEDS.forEach(([v, label]) => {
+    const b = el("button", { textContent: label });
+    b.dataset.v = v;
+    if (v === speed) b.classList.add("on");
+    b.onclick = async () => {
+      await fetch("/api/speed?v=" + v);
+      seg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    };
+    seg.append(b);
+  });
+}
+
+function draw(cell, png) {
+  if (cell.busy) { cell.pending = png; return; }
+  cell.busy = true;
+  cell.img.onload = () => {
+    const { canvas, img } = cell;
+    if (canvas.width !== img.naturalWidth) {
+      canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+      canvas.classList.remove("waiting");
+      if (img.naturalWidth === 160) canvas.classList.add("gb");
+      cell.ctx = canvas.getContext("2d");
+      cell.ctx.imageSmoothingEnabled = false;
+    }
+    cell.ctx.drawImage(img, 0, 0);
+    cell.busy = false;
+    if (cell.pending) { const p = cell.pending; cell.pending = null; draw(cell, p); }
+  };
+  cell.img.src = "data:image/png;base64," + png;
+}
+
+function update(s) {
+  const cell = cells[s.i];
+  if (!cell) return;
+  draw(cell, s.png);
+  const q = sel => cell.node.querySelector(sel);
+  q(".ck").textContent = `${fmt(s.checkpoint)} steps · ep ${s.episode}`;
+  q(".track i").style.width = (100 * s.step / s.budget).toFixed(2) + "%";
+  q(".place").textContent = s.place;
+  q(".place").title = s.place;
+  q(".step").textContent = `${s.step.toLocaleString()} / ${fmt(s.budget)}`;
+  q(".ret").textContent = s.return.toFixed(2);
+  const mario = s.game === "super_mario_land";
+  q(".lab4").textContent = mario ? "Furthest x" : "Badges";
+  q(".v4").textContent = mario ? s.best_x : s.badges;
+  const dots = q(".dots");
+  if (!mario) {
+    if (!dots.children.length) MILESTONES.forEach(m => dots.append(el("i", { title: m })));
+    [...dots.children].forEach((d, k) => d.classList.toggle("on", k < (s.milestones || 0)));
+    dots.title = `Best story milestone count this episode: ${s.milestones || 0} of 9`;
+  } else dots.style.display = "none";
+  const totals = Object.entries(s.totals);
+  const top = Math.max(1e-9, ...totals.map(([, v]) => Math.abs(v)));
+  q(".rewards").innerHTML = totals.map(([k, v], j) =>
+    `<div><span>${k}</span><u style="width:${(100 * Math.abs(v) / top).toFixed(1)}%;background:${v >= 0 ? "var(--gain)" : "var(--cost)"}"></u><b>${v.toFixed(2)}</b></div>`).join("");
+  const run = s.run.replace(/-\d{8}-\d{6}$/, "");
+  q(".note").textContent = `${run} · ${s.rate || "–"} decisions/s · ${Math.floor(s.seconds / 60)} min this episode`;
+}
+
+function connect() {
+  const conn = document.getElementById("conn");
+  const source = new EventSource("/events");
+  source.onopen = () => conn.textContent = "";
+  source.onmessage = e => update(JSON.parse(e.data));
+  source.onerror = () => conn.textContent = "Reconnecting to the server…";
+}
+
+/* ---------- line chart with crosshair ---------- */
+function lineChart(id, series, { yLabel, height = 300 }) {
+  const box = document.getElementById(id);
+  box.innerHTML = "";
+  const W = 640, H = height, L = 52, R = 16, T = 10, B = 34;
+  const xs = series.flatMap(s => s.points.map(p => p[0]));
+  const ys = series.flatMap(s => s.points.map(p => p[1]));
+  if (!xs.length) { box.textContent = "No data yet."; return; }
+  const x1 = Math.max(...xs), y0 = Math.min(0, ...ys), y1 = Math.max(...ys) * 1.05 || 1;
+  const sx = x => L + (W - L - R) * x / x1, sy = y => T + (H - T - B) * (1 - (y - y0) / (y1 - y0));
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": yLabel });
+  const ticks = (lo, hi, n) => { const step = Math.pow(10, Math.floor(Math.log10((hi - lo) / n))); const m = [1, 2, 5, 10].find(m => (hi - lo) / (step * m) <= n) * step; const out = []; for (let v = Math.ceil(lo / m) * m; v <= hi; v += m) out.push(v); return out; };
+  ticks(y0, y1, 5).forEach(v => {
+    svg.append(svgEl("line", { x1: L, x2: W - R, y1: sy(v), y2: sy(v), stroke: "var(--grid)" }));
+    const t = svgEl("text", { x: L - 8, y: sy(v) + 4, "text-anchor": "end" }); t.textContent = fmt(v); svg.append(t);
+  });
+  ticks(0, x1, 6).forEach(v => {
+    const t = svgEl("text", { x: sx(v), y: H - B + 18, "text-anchor": "middle" }); t.textContent = fmt(v); svg.append(t);
+  });
+  const xl = svgEl("text", { x: W - R, y: H - 2, "text-anchor": "end" }); xl.textContent = "environment steps"; svg.append(xl);
+  const yl = svgEl("text", { x: 4, y: T + 2, "dominant-baseline": "hanging" }); yl.textContent = yLabel; svg.append(yl);
+  series.forEach(s => {
+    if (!s.points.length) return;
+    const d = s.points.map((p, k) => `${k ? "L" : "M"}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join("");
+    svg.append(svgEl("path", { d, fill: "none", stroke: s.color, "stroke-width": s.live ? 2.5 : 2, "stroke-linejoin": "round",
+      "stroke-dasharray": s.dash ? "5 4" : "" }));
+    if (s.live) { const p = s.points.at(-1); svg.append(svgEl("circle", { cx: sx(p[0]), cy: sy(p[1]), r: 4.5, fill: s.color, stroke: "var(--surface)", "stroke-width": 2 })); }
+  });
+  const cross = svgEl("line", { y1: T, y2: H - B, stroke: "var(--muted)", "stroke-width": 1, visibility: "hidden" });
+  svg.append(cross);
+  box.append(svg);
+  const tip = el("div", { className: "tip" }); box.append(tip);
+  svg.addEventListener("mousemove", ev => {
+    const r = svg.getBoundingClientRect();
+    const x = ((ev.clientX - r.left) / r.width * W - L) / (W - L - R) * x1;
+    if (x < 0 || x > x1) { cross.setAttribute("visibility", "hidden"); tip.style.display = "none"; return; }
+    cross.setAttribute("x1", sx(x)); cross.setAttribute("x2", sx(x)); cross.setAttribute("visibility", "visible");
+    const rows = series.map(s => {
+      const p = s.points.reduce((a, b) => Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a, s.points[0] || [0, NaN]);
+      return { s, p };
+    }).filter(r => r.p && Math.abs(r.p[0] - x) < x1 * 0.03).sort((a, b) => b.p[1] - a.p[1]);
+    if (!rows.length) { tip.style.display = "none"; return; }
+    tip.innerHTML = `<div style="color:var(--muted)">${fmt(x)} steps</div>` + rows.map(r => `<div><i style="background:${r.s.color}"></i>${r.s.name}: <b>${r.p[1].toFixed(2)}</b></div>`).join("");
+    tip.style.display = "block";
+    const px = (ev.clientX - r.left), left = px > r.width / 2 ? px - tip.offsetWidth - 12 : px + 12;
+    tip.style.left = left + "px"; tip.style.top = Math.max(0, ev.clientY - r.top - 20) + "px";
+  });
+  svg.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); tip.style.display = "none"; });
+}
+
+function legend(id, series) {
+  document.getElementById(id).innerHTML = series.map(s =>
+    `<span><i style="background:${s.color}${s.dash ? ";opacity:.7" : ""}"></i>${s.name}${s.live ? " (training)" : ""}</span>`).join("");
+}
+
+/* ---------- eval bars ---------- */
+function evalChart(runs) {
+  const box = document.getElementById("c-eval");
+  const rows = runs.map(r => ({ seed: r.seed, v: r.eval.at(-1)?.[1], at: r.eval.at(-1)?.[0] })).filter(r => r.v != null);
+  box.innerHTML = "";
+  if (!rows.length) { box.textContent = "No evaluations yet."; return; }
+  const W = 640, H = 220, L = 52, R = 84, T = 12, B = 28, max = Math.max(...rows.map(r => r.v)) * 1.1;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}` });
+  const bw = (W - L - R) / rows.length;
+  const sy = v => T + (H - T - B) * (1 - v / max);
+  [0, max / 2, max].forEach(v => {
+    svg.append(svgEl("line", { x1: L, x2: W - R, y1: sy(v), y2: sy(v), stroke: "var(--grid)" }));
+    const t = svgEl("text", { x: L - 8, y: sy(v) + 4, "text-anchor": "end" }); t.textContent = v.toFixed(0); svg.append(t);
+  });
+  const mean = rows.reduce((a, r) => a + r.v, 0) / rows.length;
+  rows.forEach((r, k) => {
+    const x = L + k * bw + bw * 0.2, w = bw * 0.6, y = sy(r.v), h = sy(0) - y;
+    const g = svgEl("g", {});
+    g.append(svgEl("path", { d: `M${x},${sy(0)}V${y + 4}q0,-4 4,-4h${w - 8}q4,0 4,4V${sy(0)}Z`, fill: COLORS[r.seed % 8] }));
+    const title = svgEl("title", {}); title.textContent = `seed ${r.seed}: ${r.v.toFixed(2)} at ${fmt(r.at)} steps`; g.append(title);
+    const lab = svgEl("text", { x: x + w / 2, y: y - 6, "text-anchor": "middle", style: "fill:var(--text);font-size:12px" }); lab.textContent = r.v.toFixed(1); g.append(lab);
+    const t = svgEl("text", { x: x + w / 2, y: H - 8, "text-anchor": "middle" }); t.textContent = "seed " + r.seed; g.append(t);
+    svg.append(g);
+  });
+  svg.append(svgEl("line", { x1: L, x2: W - R, y1: sy(mean), y2: sy(mean), stroke: "var(--text-2)", "stroke-dasharray": "4 4" }));
+  const ml = svgEl("text", { x: W - R + 6, y: sy(mean) + 4, "text-anchor": "start", style: "fill:var(--text-2)" }); ml.textContent = `mean ${mean.toFixed(2)}`; svg.append(ml);
+  box.append(svg);
+  const sd = Math.sqrt(rows.reduce((a, r) => a + (r.v - mean) ** 2, 0) / (rows.length - 1 || 1));
+  document.getElementById("t-eval").innerHTML = `<tr><th>Seeds</th><th class="n">Mean</th><th class="n">Std</th><th class="n">Best</th><th class="n">Worst</th></tr>
+    <tr><td>${rows.length}</td><td class="n">${mean.toFixed(2)}</td><td class="n">${sd.toFixed(2)}</td><td class="n">${Math.max(...rows.map(r => r.v)).toFixed(2)}</td><td class="n">${Math.min(...rows.map(r => r.v)).toFixed(2)}</td></tr>`;
+}
+
+/* ---------- queue ---------- */
+function queueTable(queue) {
+  const order = ["done", "running", "queued", "failed", "stopped"];
+  const color = { done: "var(--s3)", running: "var(--s8)", queued: "var(--surface-2)", failed: "var(--s2)", stopped: "var(--muted)" };
+  document.getElementById("q-legend").innerHTML = ["done", "running", "queued"].map(k => `<span style="margin-left:10px"><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${color[k]};border:1px solid var(--border);vertical-align:-1px;margin-right:4px"></i>${k}</span>`).join("");
+  document.getElementById("t-queue").innerHTML = `<tr><th>Experiment</th><th style="width:45%">Progress</th><th class="n">Done</th><th class="n">Runs</th></tr>` +
+    Object.entries(queue).map(([name, c]) => {
+      const total = Object.values(c).reduce((a, b) => a + b, 0);
+      const bar = order.filter(k => c[k]).map(k => `<i title="${c[k]} ${k}" style="width:${100 * c[k] / total}%;background:${color[k]}"></i>`).join("");
+      return `<tr><td>${name}${c.running ? ' <span class="pill running">training</span>' : ""}</td><td><div class="qbar">${bar}</div></td><td class="n">${c.done || 0}</td><td class="n">${total}</td></tr>`;
+    }).join("");
+}
+
+/* ---------- runs ---------- */
+let heatmapsSet = false;
+async function refreshRuns() {
+  const data = await (await fetch("/api/runs")).json();
+  const runs = data.runs;
+  const fr = runs.filter(r => r.game === "firered"), sml = runs.filter(r => r.game === "super_mario_land");
+  const base = fr.filter(r => r.experiment === "baseline").sort((a, b) => a.seed - b.seed);
+  const others = fr.filter(r => r.experiment !== "baseline");
+  const frSeries = [
+    ...base.map(r => ({ name: `baseline seed ${r.seed}`, color: COLORS[r.seed % 5], points: r.curve })),
+    ...others.map((r, k) => ({ name: r.name, color: COLORS[5 + (k % 3)], points: r.curve, live: r.status === "running", dash: r.status !== "running" })),
+  ];
+  legend("lg-fr", frSeries);
+  lineChart("c-fr", frSeries, { yLabel: "FireRed · mean episode return" });
+  const smlSeries = sml.map((r, k) => ({ name: r.name, color: COLORS[k], points: r.curve, live: r.status === "running" }));
+  legend("lg-sml", smlSeries);
+  lineChart("c-sml", smlSeries, { yLabel: "Super Mario Land · mean episode return", height: 300 });
+  evalChart(base);
+  queueTable(data.queue);
+  const total = runs.reduce((a, r) => a + r.steps, 0);
+  document.getElementById("k-steps").textContent = fmt(total);
+  const counts = Object.values(data.queue).reduce((a, c) => { a.done += c.done || 0; a.all += Object.values(c).reduce((x, y) => x + y, 0); return a; }, { done: 0, all: 0 });
+  document.getElementById("k-runs").textContent = `${counts.done} / ${counts.all}`;
+  const live = runs.find(r => r.status === "running");
+  document.getElementById("k-train").textContent = live ? `${live.name} · ${(100 * live.steps / live.total).toFixed(0)}%` : "idle";
+  document.getElementById("k-fps").textContent = live ? Math.round(live.fps) : "–";
+  if (!heatmapsSet) {
+    heatmapsSet = true;
+    const maps = data.images.filter(n => /^heatmap-seed\d+\.png$/.test(n));
+    const tabs = document.getElementById("hm-tabs"), img = document.getElementById("hm");
+    maps.forEach((n, k) => {
+      const b = el("button", { textContent: "seed " + n.match(/\d+/)[0] });
+      b.onclick = () => { img.src = "/img/" + n; tabs.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); };
+      tabs.append(b);
+      if (!k) b.click();
+    });
+    if (data.images.includes("mario.mp4")) document.getElementById("mario-video").hidden = false;
+  }
+}
+
+setupCells().then(connect);
+refreshRuns();
+setInterval(refreshRuns, 30000);
+</script>
+</body>
+</html>
