@@ -36,6 +36,24 @@ The Nov 14 parity gate passed (`docs/decisions.md`, 2026-11-14), and Stable-Base
 
 E1 and E3 therefore change the trainer as well as the factor. The gate found no detectable difference between SB3 PPO and the owned PPO on CartPole, Super Mario Land and seg_02. It does not cover PQN, which has no SB3 counterpart. [pending: results-v1] Check each arm's `trainer` column in the runs table against this table.
 
+## Machine used by each seed
+
+We train on two machines, the training box (Windows, mGBA 0.10.2) and a Mac (mGBA 0.10.5). This is the split as queued on Dec 19, when some of these runs had not finished:
+
+| Experiment and arm | Training box | Mac |
+|---|---|---|
+| Baseline (E1 PPO, E2 symbolic, E3 count, E4 archive off) | Seeds 0 to 4 | |
+| E1 PQN | | Seeds 0 to 4 |
+| E2 pixels | Seeds 0 to 4 | |
+| E3 none, E3 RND | | Seeds 0 to 4 |
+| E4 archive on | Seeds 0 to 4 | |
+| E5 positive-only, E5 plus-penalties | Seeds 0 to 2 | |
+| E6 from S1 | Seed 2 | Seeds 0 and 1 |
+| E6 from S0 | | Seeds 0 and 1 |
+| E9 `hold16` | Seed 0 | |
+
+E1 and E3 therefore compare Mac runs with a baseline trained on the box. A replay from boot left the same RAM on both versions after 1,000 frames (`docs/decisions.md`, 2026-11-25). We have not trained the same arm and seed on both machines. [pending: results-v1] Check each run's `machine` column in the runs table against this table.
+
 ## Goals reached
 
 [pending: results-v1] Every Must, Should and Stretch goal marked reached, partly reached or not run. Brock from S1, Brock from S0 and E8 are reported as they landed.
@@ -47,7 +65,7 @@ E1 and E3 therefore change the trainer as well as the factor. The gate found no 
 ## Limitations
 
 - Under five seeds: E5 (3 per arm), E6 (3 from S1, 2 from S0) and E8 (3 per arm). They are exploratory and report the mean, because the IQM equals the mean below 4 seeds.
-- One training box. No result has a second machine behind it, and the parity gate ran on the Mac.
+- No arm and seed ran on both machines. E1 and E3 change the machine as well as the factor, E6 from S1 mixes both, and the parity gate ran on the Mac.
 - 10 LLM attempts per cell. Ten successes in ten has an exact 95% lower bound of 0.69, so cells with overlapping intervals are not ranked ([llm.md](writeup/llm.md)).
 - Success rates come from sampled actions. A greedy policy replays one episode from a fixed start state (`docs/decisions.md`, 2026-11-14).
 - Gamma, the explore weight, `archive_p` and the other starting values are guesses from the technical plan, not tuned. E6 ran with the archive on because no E1 to E4 result was in when it was queued.
